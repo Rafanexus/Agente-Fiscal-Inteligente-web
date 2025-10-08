@@ -112,7 +112,7 @@ if st.session_state.google_api_key and st.session_state.tavily_api_key and st.se
     if st.session_state.agent is None:
         st.info("Inicializando o agente fiscal com busca na web...")
         try:
-            llm = ChatGoogleGenerativeAI(model="gemini-1.5-flash-latest", temperature=0, api_version="v1")
+            llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash", temperature=0, api_version="v1")
             
             pandas_tool = PythonAstREPLTool(
                 name="analise_documento_fiscal",
