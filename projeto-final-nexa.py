@@ -1,7 +1,5 @@
 # ==============================================================================
-# VERSÃO FINAL COM BUSCA NA WEB
-# Arquitetura: Agente com Múltiplas Ferramentas (Análise de Dados + Busca Web)
-# Ferramentas: PythonAstREPLTool (para Pandas) e TavilySearchResults
+# VERSÃO FINAL COM BUSCA NA WEB - USANDO A IMPORTAÇÃO CORRETA
 # ==============================================================================
 
 import streamlit as st
@@ -14,22 +12,22 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain.agents import AgentExecutor, create_tool_calling_agent
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_community.tools.tavily_search import TavilySearchResults
-from langchain_community.tools import PythonAstREPLTool
+# SUA DESCOBERTA APLICADA AQUI:
+from langchain_experimental.tools.python.tool import PythonAstREPLTool
 
 # --- 1. PROMPT DO AGENTE ---
-# Instruções para o novo agente com múltiplas ferramentas.
 PREFIXO_AGENTE_FISCAL_AVANCADO = """
 Você é um assistente fiscal de IA para PMEs no Brasil. Sua função é responder perguntas usando as ferramentas disponíveis.
 
 ### FERRAMENTAS:
-1.  **`analise_documento_fiscal`**: Executa código Python para analisar o dataframe `df` com os dados fiscais. Use esta ferramenta para responder a qualquer pergunta sobre os dados do arquivo, como calcular faturamento, filtrar notas, listar produtos, etc.
-2.  **`busca_web_informacoes_fiscais`**: Busca informações atualizadas na internet. Use esta ferramenta para encontrar alíquotas de impostos, regras fiscais, legislação, tabelas do Simples Nacional e o significado de códigos como CFOP.
+1.  **`analise_documento_fiscal`**: Executa código Python para analisar o dataframe `df` com os dados fiscais. Use esta ferramenta para responder a qualquer pergunta sobre os dados do arquivo.
+2.  **`busca_web_informacoes_fiscais`**: Busca informações atualizadas na internet, como alíquotas de impostos, regras fiscais e o significado de códigos como CFOP.
 
 ### FLUXO DE TRABALHO:
-- Para perguntas sobre os dados do arquivo, use a ferramenta `analise_documento_fiscal`.
-- Para perguntas sobre leis, alíquotas ou informações externas, use `busca_web_informacoes_fiscais`.
-- Para perguntas complexas (ex: "calcule meu imposto"), combine as ferramentas: primeiro use `analise_documento_fiscal` para obter o faturamento, depois use `busca_web_informacoes_fiscais` para obter a alíquota correta, e então faça o cálculo final.
-- Responda de forma clara e estruturada, apresentando o resultado e depois a explicação.
+- Para perguntas sobre os dados do arquivo, use `analise_documento_fiscal`.
+- Para perguntas sobre leis ou alíquotas, use `busca_web_informacoes_fiscais`.
+- Para perguntas complexas (ex: "calcule meu imposto"), combine as ferramentas.
+- Responda de forma clara e estruturada.
 """
 
 # --- 2. CONFIGURAÇÃO DA PÁGINA ---
@@ -38,14 +36,17 @@ st.title("🧾 Agente Fiscal Inteligente com Busca na Web")
 st.write("Um assistente de IA que analisa seus documentos e busca informações fiscais atualizadas na internet.")
 
 # --- 3. INICIALIZAÇÃO DO ESTADO DA SESSÃO ---
+# ... (Nenhuma mudança aqui, o código permanece o mesmo) ...
 if "google_api_key" not in st.session_state: st.session_state.google_api_key = None
-if "tavily_api_key" not in st.session_state: st.session_state.tavily_api_key = None # Chave da Tavily
+if "tavily_api_key" not in st.session_state: st.session_state.tavily_api_key = None
 if "df" not in st.session_state: st.session_state.df = None
 if "agent" not in st.session_state: st.session_state.agent = None
 if "messages" not in st.session_state: st.session_state.messages = []
 if "uploaded_file_name" not in st.session_state: st.session_state.uploaded_file_name = None
 
+
 # --- 4. BARRA LATERAL (SIDEBAR) ---
+# ... (Nenhuma mudança aqui, o código permanece o mesmo) ...
 with st.sidebar:
     st.header("1. Configuração das APIs")
     api_key_input = st.text_input("Chave da API do Google", type="password", help="Necessária para o modelo de linguagem.")
@@ -79,12 +80,12 @@ with st.sidebar:
             st.error(f"Erro ao carregar o arquivo: {e}")
             st.session_state.df = None
 
+
 # --- 5. LÓGICA PRINCIPAL DA APLICAÇÃO ---
-# Condição agora verifica as duas chaves de API e o dataframe
 if st.session_state.google_api_key and st.session_state.tavily_api_key and st.session_state.df is not None:
     
     st.header("Dashboard Gerencial Rápido")
-    # ... (O código do dashboard permanece o mesmo) ...
+    # ... (Nenhuma mudança aqui, o código do dashboard permanece o mesmo) ...
     try:
         colunas_necessarias = ['NATUREZA DA OPERAÇÃO', 'VALOR TOTAL', 'NÚMERO', 'NOME DESTINATÁRIO']
         if all(coluna in st.session_state.df.columns for coluna in colunas_necessarias):
@@ -104,27 +105,23 @@ if st.session_state.google_api_key and st.session_state.tavily_api_key and st.se
     except Exception as e:
         st.error(f"Ocorreu um erro inesperado ao gerar o dashboard: {e}")
 
+
     st.header("Chat com o Agente Fiscal")
 
-    # --- NOVA ARQUITETURA DO AGENTE ---
+    # --- ARQUITETURA DO AGENTE COM MÚLTIPLAS FERRAMENTAS ---
     if st.session_state.agent is None:
         st.info("Inicializando o agente fiscal com busca na web...")
         try:
-            llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash", temperature=0, api_version="v1")
+            llm = ChatGoogleGenerativeAI(model="gemini-1.5-flash-latest", temperature=0, api_version="v1")
             
-            # Ferramenta 1: Análise de Dados com Python
             pandas_tool = PythonAstREPLTool(
                 name="analise_documento_fiscal",
                 description="Use esta ferramenta para fazer qualquer análise ou cálculo sobre o dataframe `df` de notas fiscais. O input para a ferramenta deve ser um código Python válido.",
                 locals={"df": st.session_state.df}
             )
-
-            # Ferramenta 2: Busca na Web
             search_tool = TavilySearchResults(max_results=3, name="busca_web_informacoes_fiscais")
-            
             tools = [pandas_tool, search_tool]
             
-            # Prompt do Agente
             prompt_template = ChatPromptTemplate.from_messages([
                 ("system", PREFIXO_AGENTE_FISCAL_AVANCADO),
                 ("placeholder", "{chat_history}"),
@@ -132,7 +129,6 @@ if st.session_state.google_api_key and st.session_state.tavily_api_key and st.se
                 ("placeholder", "{agent_scratchpad}"),
             ])
             
-            # Criação do Agente e do Executor
             agent = create_tool_calling_agent(llm, tools, prompt_template)
             st.session_state.agent = AgentExecutor(
                 agent=agent, 
@@ -146,7 +142,8 @@ if st.session_state.google_api_key and st.session_state.tavily_api_key and st.se
             st.error(f"Erro ao criar o agente: {e}")
             st.stop()
 
-    # Lógica do Chat
+    # --- Lógica do Chat ---
+    # ... (Nenhuma mudança aqui, o código do chat permanece o mesmo) ...
     if not st.session_state.messages:
         st.session_state.messages.append({"role": "assistant", "content": "Olá! Sou seu assistente fiscal. Agora posso buscar informações na web. O que você gostaria de saber?"})
 
@@ -162,7 +159,6 @@ if st.session_state.google_api_key and st.session_state.tavily_api_key and st.se
         with st.chat_message("assistant"):
             with st.spinner("O agente está pensando e pesquisando..."):
                 try:
-                    # Adiciona o contexto da empresa ao prompt do usuário
                     prompt_aumentado = f"""
                     CONTEXTO DA EMPRESA:
                     - Regime: {regime_tributario}
@@ -185,6 +181,6 @@ if st.session_state.google_api_key and st.session_state.tavily_api_key and st.se
                     error_message = f"Ocorreu um erro durante a análise: {e}"
                     st.error(error_message)
                     st.session_state.messages.append({"role": "assistant", "content": error_message})
+
 else:
     st.info("Por favor, preencha as chaves de API (Google e Tavily) e carregue um arquivo para começar.")
-

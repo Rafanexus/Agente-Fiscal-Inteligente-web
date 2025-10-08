@@ -1,12 +1,15 @@
-# requirements.txt (Versão de Confiança Total)
+# requirements.txt (Versão Final com Busca na Web - CORRIGIDA)
 streamlit
 pandas
 openpyxl
 matplotlib
 tabulate
+
+# APIs
 google-generativeai
-langchain
-langchain-community
-langchain-google-genai
 tavily-python
-astor
+
+# LangChain - Foco nos pacotes necessários
+langchain
+langchain-google-genai
+langchain-experimental # Essencial para a nova importação
